@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BD Cash Earn</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; padding: 16px; min-height: 100vh; }
+    .card { background: #1e293b; border-radius: 16px; padding: 18px; margin-bottom: 14px; border: 1px solid #334155; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .balance-box { text-align: center; background: linear-gradient(135deg, #2563eb, #1d4ed8); border-radius: 16px; padding: 20px; margin-bottom: 16px; }
+    .balance-title { font-size: 14px; opacity: 0.9; }
+    .balance-amount { font-size: 32px; font-weight: 700; margin-top: 4px; }
+    .btn { width: 100%; padding: 14px; border: none; border-radius: 12px; font-size: 16px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+    .btn-primary { background: #22c55e; color: #052e16; }
+    .btn-primary:disabled { background: #475569; color: #94a3b8; cursor: not-allowed; }
+    .btn-secondary { background: #3b82f6; color: #fff; margin-top: 8px; }
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+    .stat-item { background: #0f172a; padding: 12px; border-radius: 10px; text-align: center; }
+    .stat-val { font-size: 18px; font-weight: 700; color: #38bdf8; }
+    .stat-lbl { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+    input, select { width: 100%; padding: 12px; margin: 8px 0 12px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 15px; }
+    .msg { text-align: center; font-size: 14px; margin-top: 10px; padding: 8px; border-radius: 8px; display: none; }
+    .msg.ok { display: block; background: rgba(34,197,94,0.2); color: #4ade80; }
+    .msg.err { display: block; background: rgba(239,68,68,0.2); color: #f87171; }
+    h3 { font-size: 16px; margin-bottom: 10px; }
+    .ref-box { font-size: 12px; background: #0f172a; padding: 10px; border-radius: 8px; word-break: break-all; color: #cbd5e1; }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <div>
+      <h2 style="font-size:20px;">BD Cash Earn</h2>
+      <p id="userName" style="font-size:13px; color:#94a3b8;">লোড হচ্ছে...</p>
+    </div>
+  </div>
+
+  <div class="balance-box">
+    <div class="balance-title">মোট ব্যালেন্স</div>
+    <div class="balance-amount">$<span id="balance">0.0000</span></div>
+  </div>
+
+  <div class="card">
+    <h3>অ্যাড দেখে আয় করুন</h3>
+    <div class="stats-grid">
+      <div class="stat-item">
+        <div class="stat-val"><span id="adsToday">0</span>/<span id="adLimit">20</span></div>
+        <div class="stat-lbl">আজকের অ্যাড</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-val">$<span id="adReward">0.005</span></div>
+        <div class="stat-lbl">প্রতি অ্যাড বোনাস</div>
+      </div>
+    </div>
+    <button id="watchAdBtn" class="btn btn-primary" style="margin-top:14px;" onclick="watchAd()">
+      অ্যাড দেখুন ও আয় করুন
+    </button>
+    <div id="adMsg" class="msg"></div>
+  </div>
+
+  <div class="card">
+    <h3>রেফারেল প্রোগ্রাম</h3>
+    <p style="font-size:13px; color:#94a3b8; margin-bottom:8px;">মোট রেফার: <strong id="refCount" style="color:#fff;">0</strong> জন</p>
+    <div class="ref-box" id="refLink">লিঙ্ক তৈরি হচ্ছে...</div>
+    <button class="btn btn-secondary" onclick="copyRef()">রেফার লিঙ্ক কপি করুন</button>
+  </div>
+
+  <div class="card">
+    <h3>টাকা উত্তোলন (Withdraw)</h3>
+    <label style="font-size:13px; color:#cbd5e1;">মাধ্যম নির্বাচন করুন</label>
+    <select id="wMethod">
+      <option value="bKash">bKash</option>
+      <option value="Nagad">Nagad</option>
+      <option value="USDT">USDT (TRC20)</option>
+    </select>
+    <label style="font-size:13px; color:#cbd5e1;">নম্বর / ওয়ালেট অ্যাড্রেস</label>
+    <input type="text" id="wAddress" placeholder="017XXXXXXXX বা ওয়ালেট অ্যাড্রেস" />
+    <label style="font-size:13px; color:#cbd5e1;">পরিমাণ ($)</label>
+    <input type="number" step="0.01" id="wAmount" placeholder="সর্বনিম্ন $1.00" />
+    <button class="btn btn-primary" onclick="submitWithdraw()">উত্তোলন রিকোয়েস্ট পাঠান</button>
+    <div id="wMsg" class="msg"></div>
+  </div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) { tg.ready(); tg.expand(); }
+
+    const user = tg?.initDataUnsafe?.user || { id: 123456789, first_name: "Test User", username: "testuser" };
+    const refParam = tg?.initDataUnsafe?.start_param || null;
+
+    document.getElementById('userName').innerText = user.first_name || 'User';
+
+    let appData = { minWithdraw: 1.00 };
+
+    function showMsg(id, text, type) {
+      const el = document.getElementById(id);
+      el.innerText = text;
+      el.className = 'msg ' + type;
+    }
+
+    async function loadUser() {
+      try {
+        const res = await fetch('/api/app', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'init',
+            user_id: user.id,
+            username: user.username || '',
+            first_name: user.first_name || 'User',
+            referred_by: refParam
+          })
+        });
+        const data = await res.json();
+        if (data.error) return showMsg('adMsg', data.error, 'err');
+
+        document.getElementById('balance').innerText = Number(data.user.balance).toFixed(4);
+        document.getElementById('adsToday').innerText = data.user.ads_watched_today;
+        document.getElementById('adLimit').innerText = data.settings.daily_ad_limit;
+        document.getElementById('adReward').innerText = data.settings.ad_reward;
+        document.getElementById('refCount').innerText = data.user.referral_count;
+        appData.minWithdraw = Number(data.settings.min_withdraw);
+
+        const botUsername = "YourBotUsername"; // পরে বটের ইউজারনেম বসাবে
+        document.getElementById('refLink').innerText = `https://t.me/${botUsername}?start=${user.id}`;
+      } catch (e) {
+        showMsg('adMsg', 'সার্ভারের সাথে সংযোগ হয়নি।', 'err');
+      }
+    }
+
+    async function watchAd() {
+      const btn = document.getElementById('watchAdBtn');
+      btn.disabled = true;
+      btn.innerText = 'অপেক্ষা করুন...';
+      try {
+        const res = await fetch('/api/app', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'watch_ad', user_id: user.id })
+        });
+        const data = await res.json();
+        if (data.error) {
+          showMsg('adMsg', data.error, 'err');
+        } else {
+          document.getElementById('balance').innerText = Number(data.balance).toFixed(4);
+          document.getElementById('adsToday').innerText = data.ads_watched_today;
+          showMsg('adMsg', 'অভিনন্দন! আপনার অ্যাকাউন্টে বোনাস যোগ হয়েছে।', 'ok');
+        }
+      } catch (e) {
+        showMsg('adMsg', 'সমস্যা হয়েছে, আবার চেষ্টা করুন।', 'err');
+      }
+      btn.disabled = false;
+      btn.innerText = 'অ্যাড দেখুন ও আয় করুন';
+    }
+
+    function copyRef() {
+      const txt = document.getElementById('refLink').innerText;
+      navigator.clipboard.writeText(txt);
+      alert('রেফার লিঙ্ক কপি হয়েছে!');
+    }
+
+    async function submitWithdraw() {
+      const method = document.getElementById('wMethod').value;
+      const wallet_address = document.getElementById('wAddress').value.trim();
+      const amount = Number(document.getElementById('wAmount').value);
+
+      if (!wallet_address || !amount) return showMsg('wMsg', 'সব তথ্য সঠিকভাবে পূরণ করুন।', 'err');
+
+      try {
+        const res = await fetch('/api/app', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'withdraw', user_id: user.id, method, wallet_address, amount })
+        });
+        const data = await res.json();
+        if (data.error) {
+          showMsg('wMsg', data.error, 'err');
+        } else {
+          document.getElementById('balance').innerText = Number(data.balance).toFixed(4);
+          showMsg('wMsg', 'উত্তোলন রিকোয়েস্ট সফলভাবে পাঠানো হয়েছে!', 'ok');
+          document.getElementById('wAmount').value = '';
+        }
+      } catch (e) {
+        showMsg('wMsg', 'রিকোয়েস্ট পাঠাতে সমস্যা হয়েছে।', 'err');
+      }
+    }
+
+    loadUser();
+  </script>
+</body>
+</html>
