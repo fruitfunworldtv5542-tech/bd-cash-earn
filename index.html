@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BD Cash Earn</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://sad.adsgram.ai/js/sad.min.js"></script>
+
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { background: #0f172a; color: #f8fafc; padding: 16px; min-height: 100vh; }
@@ -124,7 +126,8 @@
         document.getElementById('refCount').innerText = data.user.referral_count;
         appData.minWithdraw = Number(data.settings.min_withdraw);
 
-        const botUsername = "YourBotUsername"; // পরে বটের ইউজারনেম বসাবে
+        const botUsername = "bd_cash_earn_bot";
+ // পরে বটের ইউজারনেম বসাবে
         document.getElementById('refLink').innerText = `https://t.me/${botUsername}?start=${user.id}`;
       } catch (e) {
         showMsg('adMsg', 'সার্ভারের সাথে সংযোগ হয়নি।', 'err');
@@ -132,29 +135,37 @@
     }
 
     async function watchAd() {
-      const btn = document.getElementById('watchAdBtn');
-      btn.disabled = true;
-      btn.innerText = 'অপেক্ষা করুন...';
-      try {
+    const btn = document.getElementById('watchAdBtn');
+    btn.disabled = true;
+    btn.innerText = 'অ্যাড লোড হচ্ছে...';
+    
+    try {
+        // Adsgram অ্যাড দেখানো
+        const AdController = window.Adsgram.init({ blockId: "69477" });
+        await AdController.show();
+        
+        // অ্যাড সম্পূর্ণ দেখলে পয়েন্ট যোগ করা
+        btn.innerText = 'পয়েন্ট যোগ হচ্ছে...';
         const res = await fetch('/api/app', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'watch_ad', user_id: user.id })
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'watch_ad', user_id: user.id })
         });
         const data = await res.json();
         if (data.error) {
-          showMsg('adMsg', data.error, 'err');
+            showMsg('adMsg', data.error, 'err');
         } else {
-          document.getElementById('balance').innerText = Number(data.balance).toFixed(4);
-          document.getElementById('adsToday').innerText = data.ads_watched_today;
-          showMsg('adMsg', 'অভিনন্দন! আপনার অ্যাকাউন্টে বোনাস যোগ হয়েছে।', 'ok');
+            document.getElementById('balance').innerText = Number(data.balance).toFixed(4);
+            document.getElementById('adsToday').innerText = data.ads_today;
+            showMsg('adMsg', 'অভিনন্দন! আপনার অ্যাকাউন্টে বোনাস যোগ হয়েছে।', 'ok');
         }
-      } catch (e) {
-        showMsg('adMsg', 'সমস্যা হয়েছে, আবার চেষ্টা করুন।', 'err');
-      }
-      btn.disabled = false;
-      btn.innerText = 'অ্যাড দেখুন ও আয় করুন';
+    } catch (e) {
+        showMsg('adMsg', 'অ্যাড সম্পূর্ণ দেখা হয়নি বা সমস্যা হয়েছে!', 'err');
     }
+    
+    btn.disabled = false;
+    btn.innerText = 'অ্যাড দেখুন ও আয় করুন';
+}
 
     function copyRef() {
       const txt = document.getElementById('refLink').innerText;
@@ -167,7 +178,7 @@
       const wallet_address = document.getElementById('wAddress').value.trim();
       const amount = Number(document.getElementById('wAmount').value);
 
-      if (!wallet_address || !amount) return showMsg('wMsg', 'সব তথ্য সঠিকভাবে পূরণ করুন।', 'err');
+      if (!wallet_address || !amount) return s', 'সব তথ্য সঠিকভাবে পূরণ করুন।', 'err');
 
       try {
         const res = await fetch('/api/app', {
